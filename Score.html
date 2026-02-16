@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>撿紅點計分板</title>
+    <style>
+        :root {
+            --primary: #d32f2f; /* 紅點的紅 */
+            --bg: #f5f5f5;
+            --text: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 600px;
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 1.5rem;
+        }
+
+        /* 輸入框樣式 */
+        .input-group {
+            margin-bottom: 1rem;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            box-sizing: border-box; /* 確保 padding 不會撐開寬度 */
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        /* 按鈕樣式 */
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            background-color: #b71c1c;
+        }
+
+        .btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background-color: #607d8b;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #455a64;
+        }
+
+        /* 遊戲區域 */
+        #gameArea {
+            display: none;
+        }
+
+        .score-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .player-score-input {
+            text-align: center;
+        }
+
+        /* 總分顯示板 */
+        .total-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            background: #ffebee;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .total-score {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .positive { color: #2e7d32; }
+        .negative { color: #c62828; }
+
+        /* 驗證訊息 */
+        #validationMsg {
+            text-align: center;
+            margin: 10px 0;
+            font-weight: bold;
+            min-height: 24px;
+        }
+        
+        .error { color: #d32f2f; }
+        .success { color: #2e7d32; }
+
+        /* 歷史紀錄表格 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 0.9rem;
+        }
+        
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+        
+        th {
+            background-color: #eee;
+        }
+        
+        .round-row:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎴 撿紅點計分系統</h1>
+
+    <div id="setupArea">
+        <p style="text-align: center; color: #666;">請輸入四位玩家名稱</p>
+        <div class="input-group">
+            <input type="text" id="p1Name" placeholder="玩家 1 名稱" value="玩家 A">
+        </div>
+        <div class="input-group">
+            <input type="text" id="p2Name" placeholder="玩家 2 名稱" value="玩家 B">
+        </div>
+        <div class="input-group">
+            <input type="text" id="p3Name" placeholder="玩家 3 名稱" value="玩家 C">
+        </div>
+        <div class="input-group">
+            <input type="text" id="p4Name" placeholder="玩家 4 名稱" value="玩家 D">
+        </div>
+        <button class="btn" onclick="startGame()">開始遊戲</button>
+    </div>
+
+    <div id="gameArea">
+        <h2>目前總積分</h2>
+        <div class="total-board" id="totalBoard">
+            </div>
+
+        <hr>
+
+        <h3>本局結算 (基準 60 分)</h3>
+        <p style="font-size: 0.8rem; color: #666; text-align: center;">請輸入與 60 分的差額 (例如贏 10 分填 10，輸 20 分填 -20)</p>
+        
+        <div class="score-grid" id="inputGrid">
+            </div>
+
+        <div id="validationMsg">目前總和: 0 (正確)</div>
+        
+        <button class="btn" id="submitBtn" onclick="submitRound()">結算本局</button>
+        <button class="btn btn-secondary" onclick="resetGame()" style="margin-top: 20px;">重新開始遊戲</button>
+
+        <h3>對戰紀錄</h3>
+        <table id="historyTable">
+            <thead>
+                <tr id="historyHeader">
+                    <th>局數</th>
+                    </tr>
+            </thead>
+            <tbody id="historyBody">
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // 遊戲狀態
+    let players = [];
+    let totals = [0, 0, 0, 0];
+    let roundCount = 0;
+
+    // DOM 元素
+    const setupArea = document.getElementById('setupArea');
+    const gameArea = document.getElementById('gameArea');
+    const totalBoard = document.getElementById('totalBoard');
+    const inputGrid = document.getElementById('inputGrid');
+    const validationMsg = document.getElementById('validationMsg');
+    const submitBtn = document.getElementById('submitBtn');
+    const historyHeader = document.getElementById('historyHeader');
+    const historyBody = document.getElementById('historyBody');
+
+    // 1. 開始遊戲
+    function startGame() {
+        const p1 = document.getElementById('p1Name').value || "玩家 A";
+        const p2 = document.getElementById('p2Name').value || "玩家 B";
+        const p3 = document.getElementById('p3Name').value || "玩家 C";
+        const p4 = document.getElementById('p4Name').value || "玩家 D";
+
+        players = [p1, p2, p3, p4];
+        
+        // 初始化介面
+        setupArea.style.display = 'none';
+        gameArea.style.display = 'block';
+
+        renderHeader();
+        renderTotalBoard();
+        renderInputGrid();
+    }
+
+    // 渲染總分板
+    function renderTotalBoard() {
+        totalBoard.innerHTML = '';
+        players.forEach((player, index) => {
+            const score = totals[index];
+            const colorClass = score > 0 ? 'positive' : (score < 0 ? 'negative' : '');
+            
+            const div = document.createElement('div');
+            div.innerHTML = `
+                <div style="font-size: 0.9rem; margin-bottom: 5px;">${player}</div>
+                <div class="total-score ${colorClass}">${score > 0 ? '+' + score : score}</div>
+            `;
+            totalBoard.appendChild(div);
+        });
+    }
+
+    // 渲染輸入框
+    function renderInputGrid() {
+        inputGrid.innerHTML = '';
+        players.forEach((player, index) => {
+            const div = document.createElement('div');
+            div.innerHTML = `
+                <label style="font-size: 0.8rem;">${player}</label>
+                <input type="number" class="player-score-input" id="score-${index}" value="0" oninput="validateSum()">
+            `;
+            inputGrid.appendChild(div);
+        });
+        validateSum(); // 初始化檢查
+    }
+
+    // 渲染表格標頭
+    function renderHeader() {
+        // 保留 "局數" 欄位，移除舊的玩家欄位
+        while (historyHeader.children.length > 1) {
+            historyHeader.removeChild(historyHeader.lastChild);
+        }
+        players.forEach(p => {
+            const th = document.createElement('th');
+            th.innerText = p;
+            historyHeader.appendChild(th);
+        });
+    }
+
+    // 2. 即時驗證總和
+    function validateSum() {
+        let sum = 0;
+        let inputs = [];
+        
+        for (let i = 0; i < 4; i++) {
+            const val = parseInt(document.getElementById(`score-${i}`).value) || 0;
+            inputs.push(val);
+            sum += val;
+        }
+
+        if (sum === 0) {
+            validationMsg.innerHTML = `目前總和: <span class="success">0 (正確)</span>`;
+            submitBtn.disabled = false;
+            submitBtn.innerText = "結算本局";
+        } else {
+            validationMsg.innerHTML = `目前總和: <span class="error">${sum} (必須為 0)</span>`;
+            submitBtn.disabled = true;
+            submitBtn.innerText = "總和錯誤，無法結算";
+        }
+    }
+
+    // 3. 結算按鈕邏輯
+    function submitRound() {
+        let currentScores = [];
+        for (let i = 0; i < 4; i++) {
+            const val = parseInt(document.getElementById(`score-${i}`).value) || 0;
+            currentScores.push(val);
+            totals[i] += val; // 更新總分
+        }
+
+        roundCount++;
+        
+        // 更新 UI
+        renderTotalBoard();
+        addToHistory(currentScores);
+        
+        // 重置輸入框為 0
+        for (let i = 0; i < 4; i++) {
+            document.getElementById(`score-${i}`).value = 0;
+        }
+        validateSum();
+        
+        alert("結算完成！請繼續下一局。");
+    }
+
+    // 新增歷史紀錄
+    function addToHistory(scores) {
+        const tr = document.createElement('tr');
+        tr.className = 'round-row';
+        
+        // 局數
+        const tdRound = document.createElement('td');
+        tdRound.innerText = roundCount;
+        tr.appendChild(tdRound);
+
+        // 各家分數
+        scores.forEach(score => {
+            const td = document.createElement('td');
+            td.innerText = score > 0 ? `+${score}` : score;
+            if (score > 0) td.style.color = 'green';
+            if (score < 0) td.style.color = 'red';
+            tr.appendChild(td);
+        });
+
+        // 插入到最上方 (最新一局在最上面)
+        historyBody.prepend(tr);
+    }
+
+    // 4. 重新開始
+    function resetGame() {
+        if(confirm("確定要刪除所有紀錄並重新開始嗎？")) {
+            location.reload();
+        }
+    }
+</script>
+
+</body>
+</html>
+
